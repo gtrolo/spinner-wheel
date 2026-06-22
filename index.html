@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Sparring partner Halim 🎡</title>
+<meta name="description" content="Draai het rad en vind je sparring partner!" />
+<style>
+  :root{
+    --green:#1f9d57;
+    --bg:#eceff1;
+    --ink:#2b2b2b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+  }
+  header{
+    width:100%;
+    background:var(--green);
+    color:#fff;
+    padding:14px 16px;
+    text-align:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+  }
+  header .app{font-size:15px;opacity:.92;font-weight:500;letter-spacing:.2px;}
+  header h1{margin:2px 0 0;font-size:26px;font-weight:700;letter-spacing:1px;}
+  .result{
+    height:46px;
+    margin-top:18px;
+    font-size:30px;
+    font-weight:700;
+    color:#9aa0a6;
+    transition:color .3s;
+    text-align:center;
+  }
+  .result.win{color:var(--green);}
+  .wheel-wrap{
+    position:relative;
+    width:min(86vw,360px);
+    aspect-ratio:1;
+    margin:6px auto 0;
+  }
+  .pointer{
+    position:absolute;
+    top:-6px;left:50%;
+    transform:translateX(-50%);
+    width:0;height:0;
+    border-left:16px solid transparent;
+    border-right:16px solid transparent;
+    border-top:28px solid #2b2b2b;
+    z-index:5;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));
+  }
+  canvas{
+    width:100%;height:100%;
+    border-radius:50%;
+    box-shadow:0 0 0 8px rgba(0,0,0,.06), 0 14px 30px rgba(0,0,0,.25);
+    transform:rotate(0deg);
+    transition:transform 5.5s cubic-bezier(.17,.67,.16,1);
+  }
+  .spin-btn{
+    position:absolute;
+    top:50%;left:50%;
+    transform:translate(-50%,-50%);
+    width:74px;height:74px;
+    border-radius:50%;
+    background:#111;
+    color:#fff;
+    border:5px solid #fff;
+    font-size:18px;
+    font-weight:700;
+    cursor:pointer;
+    z-index:6;
+    box-shadow:0 4px 10px rgba(0,0,0,.4);
+    transition:transform .1s;
+  }
+  .spin-btn:active{transform:translate(-50%,-50%) scale(.92);}
+  .spin-btn:disabled{opacity:.55;cursor:default;}
+  footer{
+    margin:auto 0 14px;
+    padding-top:24px;
+    font-size:12px;
+    color:#9aa0a6;
+    text-align:center;
+  }
+  .confetti{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:50;}
+</style>
+</head>
+<body>
+  <header>
+    <div class="app">🥊 Sparring partner Halim</div>
+    <h1>Spin the wheel</h1>
+  </header>
+
+  <div class="result" id="result">Draai het rad!</div>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="600" height="600"></canvas>
+    <button class="spin-btn" id="spin">Spin</button>
+  </div>
+
+  <footer>Iedereen mag draaien · veel succes 🍀</footer>
+
+  <canvas class="confetti" id="confetti"></canvas>
+
+<script>
+(function(){
+  // ---- Config ----------------------------------------------------------
+  const NAMES = ["Djordy","Michael","Rolo","Sander","Joep","Djordy","Michael","Rolo","Sander","Joep"];
+  const COLORS = ["#1f9d57","#1aa3d6","#e84545","#7b3fa0","#159d8a","#2b7fd6","#e8a317","#8e44ad","#16a085","#e74c3c"];
+  const RIGGED = "Djordy"; // de grap: hij komt altijd hier terecht 🙂
+
+  const N = NAMES.length;
+  const SEG = (2*Math.PI)/N;
+
+  const canvas = document.getElementById("wheel");
+  const ctx = canvas.getContext("2d");
+  const R = canvas.width/2;
+  const spinBtn = document.getElementById("spin");
+  const resultEl = document.getElementById("result");
+
+  // ---- Draw the wheel --------------------------------------------------
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(let i=0;i<N;i++){
+      const start = i*SEG - Math.PI/2 - SEG/2; // segment 0 centered at top
+      const end = start + SEG;
+      ctx.beginPath();
+      ctx.moveTo(R,R);
+      ctx.arc(R,R,R,start,end);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[i%COLORS.length];
+      ctx.fill();
+
+      // label
+      ctx.save();
+      ctx.translate(R,R);
+      ctx.rotate(start+SEG/2);
+      ctx.textAlign="right";
+      ctx.fillStyle="#fff";
+      ctx.font="bold 30px -apple-system,Helvetica,Arial,sans-serif";
+      ctx.shadowColor="rgba(0,0,0,.25)";
+      ctx.shadowBlur=4;
+      ctx.fillText(NAMES[i], R-26, 10);
+      ctx.restore();
+    }
+  }
+  draw();
+
+  // ---- Spin logic (rigged) --------------------------------------------
+  let currentRot = 0;     // in degrees
+  let spinning = false;
+
+  // indices that contain the rigged name
+  const targets = [];
+  NAMES.forEach((n,i)=>{ if(n===RIGGED) targets.push(i); });
+
+  function spin(){
+    if(spinning) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    resultEl.textContent = "…";
+    resultEl.classList.remove("win");
+
+    // pick a rigged segment, add a little randomness within the slice
+    const idx = targets[Math.floor(Math.random()*targets.length)];
+    const segDeg = 360/N;
+    // pointer is at top (0deg). segment i is centered at angle i*segDeg from top.
+    // we need to rotate the wheel so that segment center aligns under the pointer.
+    const jitter = (Math.random()-0.5)*segDeg*0.6; // stay inside the slice
+    const targetCenter = idx*segDeg;
+    const turns = 6 + Math.floor(Math.random()*3); // 6-8 full turns
+    // current rotation mod 360, then go forward to the target
+    const base = currentRot - (currentRot % 360);
+    const desired = base + turns*360 - targetCenter + jitter;
+    currentRot = desired;
+    canvas.style.transform = `rotate(${currentRot}deg)`;
+
+    setTimeout(()=>{
+      spinning = false;
+      spinBtn.disabled = false;
+      resultEl.textContent = NAMES[idx];
+      resultEl.classList.add("win");
+      burst();
+    }, 5600);
+  }
+  spinBtn.addEventListener("click", spin);
+
+  // ---- Confetti --------------------------------------------------------
+  const cc = document.getElementById("confetti");
+  const cx = cc.getContext("2d");
+  function resize(){ cc.width=innerWidth; cc.height=innerHeight; }
+  resize(); addEventListener("resize", resize);
+  let parts=[];
+  function burst(){
+    parts=[];
+    const cols=["#1f9d57","#1aa3d6","#e84545","#7b3fa0","#e8a317"];
+    for(let i=0;i<140;i++){
+      parts.push({
+        x:innerWidth/2, y:innerHeight*0.35,
+        vx:(Math.random()-0.5)*14, vy:Math.random()*-12-4,
+        s:Math.random()*8+4, c:cols[i%cols.length],
+        rot:Math.random()*360, vr:(Math.random()-0.5)*20, life:1
+      });
+    }
+    if(!raf) loop();
+  }
+  let raf=null;
+  function loop(){
+    cx.clearRect(0,0,cc.width,cc.height);
+    let alive=false;
+    for(const p of parts){
+      p.vy+=0.45; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.life-=0.008;
+      if(p.life>0 && p.y<cc.height+40){
+        alive=true;
+        cx.save();
+        cx.globalAlpha=Math.max(0,p.life);
+        cx.translate(p.x,p.y); cx.rotate(p.rot*Math.PI/180);
+        cx.fillStyle=p.c; cx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.6);
+        cx.restore();
+      }
+    }
+    if(alive){ raf=requestAnimationFrame(loop); }
+    else { cx.clearRect(0,0,cc.width,cc.height); raf=null; }
+  }
+})();
+</script>
+</body>
+</html>
