@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Row: roeiers live demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#e2f952}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0b0d;color:#f4f4f5;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+.num{font-family:'Big Shoulders Display','Big Shoulders',Impact,sans-serif;font-variant-numeric:tabular-nums}
+#stage{width:1920px;height:1080px;padding:40px 48px;display:flex;flex-direction:column;gap:24px;transform-origin:0 0;position:absolute;left:0;top:0}
+header{height:88px;display:flex;align-items:flex-end;justify-content:space-between;gap:32px}
+.brand{font-size:22px;font-weight:700;letter-spacing:3px;color:var(--accent)}
+h1{margin:0;font-size:64px;line-height:60px;font-weight:900;letter-spacing:1px;text-transform:uppercase}
+.mid{display:flex;flex-direction:column;align-items:center;gap:6px}
+.lbl{font-size:14px;font-weight:500;letter-spacing:2px;text-transform:uppercase;color:#9a9aa3}
+.wo{font-size:40px;line-height:40px;font-weight:700}
+.right{display:flex;align-items:flex-end;gap:28px}
+.pill{display:flex;align-items:center;gap:10px;padding:8px 14px;border:1px solid #2c2c33;border-radius:999px;font-size:16px;font-weight:600;letter-spacing:2px}
+.dot{width:12px;height:12px;border-radius:999px;background:#ff4d4d;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.clock{font-size:88px;line-height:76px;font-weight:800;color:var(--accent)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.row{flex:1;max-height:120px;min-height:0;display:grid;grid-template-columns:56px 300px minmax(0,1fr) 200px 120px 90px 210px;align-items:center;gap:24px;padding:0 28px 0 16px;background:#141418;border:1px solid #1f1f25;border-radius:12px}
+.row.lead{border-color:var(--accent)}
+.lane{font-size:30px;font-weight:700;color:#6e6e78;text-align:center}
+.who{display:flex;align-items:center;gap:16px;min-width:0}
+.badge{width:44px;height:44px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;background:#24242b}
+.lead .badge{background:var(--accent);color:#0b0b0d}
+.name{font-size:26px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{position:relative;height:36px}
+.track .line{position:absolute;left:0;right:0;top:17px;height:2px;background:#26262d}
+.track .tick{position:absolute;top:10px;width:1px;height:16px;background:#2e2e36}
+.track .end{position:absolute;right:0;top:4px;width:3px;height:28px;background:#4a4a54}
+.fill{position:absolute;left:0;top:15px;height:6px;border-radius:3px;background:#3a3a44;transition:width .2s linear}
+.boat{position:absolute;top:6px;width:40px;height:24px;border-radius:12px;background:#f4f4f5;transition:left .2s linear}
+.lead .fill,.lead .boat{background:var(--accent)}
+.cell{display:flex;align-items:baseline;gap:6px;justify-content:flex-end}
+.unit{font-size:14px;color:#9a9aa3}
+.big{font-size:52px;font-weight:800;line-height:1}
+.mid2{font-size:38px;font-weight:700;line-height:1}
+.dist{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.lead .dval{color:var(--accent)}
+.sub{font-size:14px;color:#9a9aa3}
+.ctrl{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;opacity:.15;transition:opacity .2s;z-index:5}
+.ctrl:hover{opacity:1}
+.ctrl select,.ctrl button{background:#141418;color:#f4f4f5;border:1px solid #2c2c33;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div><div class="num brand">ROLO / LOGIC</div><h1 class="num">Live Row</h1></div>
+    <div class="mid"><div class="lbl">Workout</div><div class="num wo" id="wo"></div></div>
+    <div class="right">
+      <div class="pill"><span class="dot" id="dot" aria-hidden="true"></span><span id="status">LIVE</span></div>
+      <div class="num clock" id="clock">0:00.0</div>
+    </div>
+  </header>
+  <main id="rows"></main>
+</div>
+<div class="ctrl">
+  <label><span class="lbl" style="display:none">Roeiers</span><select id="count" aria-label="Aantal roeiers"></select></label>
+  <select id="goal" aria-label="Afstand"><option value="500">500 m</option><option value="1000">1.000 m</option><option value="2000" selected>2.000 m</option></select>
+  <button id="restart">Herstart</button>
+</div>
+<script>
+const NAMES=['Sanne de Vries','Bas Jansen','Lotte Bakker','Mehmet Yilmaz','Iris Visser','Daan Smit','Noor el Amrani','Joost Mulder'];
+const $=id=>document.getElementById(id);
+const cnt=$('count');for(let i=2;i<=8;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' roeiers';if(i===8)o.selected=true;cnt.appendChild(o);}
+let sim,els=[];
+const goal=()=>Number($('goal').value), count=()=>Number(cnt.value);
+const fmtT=(s,t)=>{if(!isFinite(s)||s<=0)return t?'0:00.0':'--';const m=Math.floor(s/60),r=s-m*60;return m+':'+(t?r.toFixed(1).padStart(4,'0'):String(Math.floor(r)).padStart(2,'0'));};
+const fmtM=d=>String(Math.floor(d)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function build(){
+  const main=$('rows');main.innerHTML='';els=[];
+  for(let i=0;i<count();i++){
+    const row=document.createElement('section');row.className='row';
+    row.innerHTML=`<div class="num lane">${i+1}</div>
+      <div class="who"><div class="num badge"></div><div class="name"></div></div>
+      <div class="track" aria-hidden="true"><div class="line"></div><div class="tick" style="left:25%"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:75%"></div><div class="end"></div><div class="fill"></div><div class="boat"></div></div>
+      <div class="cell"><span class="num big split"></span><span class="unit">/500m</span></div>
+      <div class="cell"><span class="num mid2 kmh"></span><span class="unit">km/u</span></div>
+      <div class="cell"><span class="num mid2 spm" style="color:#c9c9d0"></span><span class="unit">s/m</span></div>
+      <div class="dist"><div class="cell"><span class="num big dval"></span><span class="unit">m</span></div><div class="sub"></div></div>`;
+    main.appendChild(row);
+    const q=s=>row.querySelector(s);
+    els.push({row,badge:q('.badge'),name:q('.name'),fill:q('.fill'),boat:q('.boat'),split:q('.split'),kmh:q('.kmh'),spm:q('.spm'),dval:q('.dval'),sub:q('.sub')});
+  }
+}
+function reset(){
+  sim={t:0,doneAt:null,rowers:NAMES.slice(0,count()).map((n,i)=>({name:n,base:4.15+Math.random()*0.75,phase:Math.random()*6.28,v:0,d:0,spm:20,fin:null}))};
+  build();$('wo').textContent=fmtM(goal())+' m / '+count()+' roeiers';
+}
+function tick(){
+  const dt=0.2,g=goal();sim.t+=dt;let all=true;
+  for(const r of sim.rowers){
+    if(r.fin!==null)continue;all=false;
+    const ramp=Math.min(1,sim.t/4),wave=Math.sin(sim.t/7+r.phase)*0.18,fat=(r.d/g)*0.25,spr=r.d>g*0.85?0.3:0;
+    const tgt=(r.base+wave-fat+spr)*ramp+(Math.random()-0.5)*0.08;
+    r.v+=(tgt-r.v)*0.35;
+    r.spm+=((26+(r.v-4.2)*9+(Math.random()-0.5)*1.5)-r.spm)*0.3;
+    r.d+=Math.max(0,r.v)*dt;
+    if(r.d>=g){r.d=g;r.fin=sim.t;}
+  }
+  if(all){if(sim.doneAt===null)sim.doneAt=sim.t;if(sim.t-sim.doneAt>6)return reset();}
+  render();
+}
+function render(){
+  const g=goal();
+  const ranked=sim.rowers.slice().sort((a,b)=>a.fin!==null&&b.fin!==null?a.fin-b.fin:a.fin!==null?-1:b.fin!==null?1:b.d-a.d);
+  sim.rowers.forEach((r,i)=>{
+    const e=els[i],rank=ranked.indexOf(r)+1,p=Math.min(1,r.d/g),v=Math.max(0,r.v),done=r.fin!==null;
+    e.row.classList.toggle('lead',rank===1&&r.d>0);
+    e.badge.textContent=rank;e.name.textContent=r.name;
+    e.fill.style.width=(p*100).toFixed(2)+'%';
+    e.boat.style.left=`calc(${(p*100).toFixed(2)}% - ${(p*40).toFixed(1)}px)`;
+    e.split.textContent=done?'--':(v>0.5?fmtT(500/v,true):'--');
+    e.kmh.textContent=done?'0,0':(v*3.6).toFixed(1).replace('.',',');
+    e.spm.textContent=done?'--':Math.round(r.spm);
+    e.dval.textContent=fmtM(r.d);
+    e.sub.textContent=done?'Finish '+fmtT(r.fin,true):'nog '+fmtM(g-r.d)+' m';
+  });
+  const fin=sim.doneAt!==null;
+  $('clock').textContent=fmtT(sim.t,true);
+  $('status').textContent=fin?'FINISH':'LIVE';
+  $('dot').style.background=fin?'var(--accent)':'#ff4d4d';
+}
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080),st=$('stage');st.style.transform=`scale(${s})`;st.style.left=((innerWidth-1920*s)/2)+'px';st.style.top=((innerHeight-1080*s)/2)+'px';}
+addEventListener('resize',fit);
+['count','goal'].forEach(id=>$(id).addEventListener('change',reset));
+$('restart').addEventListener('click',reset);
+reset();fit();setInterval(tick,200);
+</script>
+</body>
+</html>
