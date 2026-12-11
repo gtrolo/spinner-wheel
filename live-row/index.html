@@ -2,7 +2,11 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0b0d">
 <title>Live Row: roeiers live demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -45,13 +49,15 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 .dist{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .lead .dval{color:var(--accent)}
 .sub{font-size:14px;color:#9a9aa3}
-.fs{position:fixed;top:12px;right:12px;z-index:6;display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;background:#141418;color:#f4f4f5;border:1px solid #2c2c33;border-radius:10px;font:600 15px Inter,system-ui,sans-serif;letter-spacing:1px;cursor:pointer;opacity:.6;transition:opacity .2s}
-.fs:hover,.fs:focus-visible{opacity:1;border-color:var(--accent)}
+.bar{position:fixed;top:12px;right:12px;z-index:6;display:flex;gap:8px;align-items:center;transition:opacity .3s}
+.bar.idle{opacity:0;pointer-events:none}
+.bar select,.bar button{min-height:44px;background:#141418;color:#f4f4f5;border:1px solid #2c2c33;border-radius:10px;padding:10px 14px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.bar button:hover,.bar button:focus-visible{border-color:var(--accent)}
+.fs{display:flex;align-items:center;gap:8px;background:var(--accent)!important;color:#0b0b0d!important;border-color:var(--accent)!important}
 .fs svg{width:18px;height:18px}
-:fullscreen .fs,.is-fs .fs{display:none}
-.ctrl{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;opacity:.15;transition:opacity .2s;z-index:5}
-.ctrl:hover{opacity:1}
-.ctrl select,.ctrl button{background:#141418;color:#f4f4f5;border:1px solid #2c2c33;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+.is-fs .fs{display:none}
+.hint{position:fixed;top:68px;right:12px;z-index:6;max-width:320px;background:#141418;border:1px solid var(--accent);border-radius:10px;padding:12px 14px;font:500 14px/1.4 Inter,system-ui,sans-serif;color:#f4f4f5;display:none}
+.hint.show{display:block}
 </style>
 </head>
 <body>
@@ -66,12 +72,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
   </header>
   <main id="rows"></main>
 </div>
-<button class="fs" id="fs" type="button" aria-label="Volledig scherm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Volledig scherm</button>
-<div class="ctrl">
-  <label><span class="lbl" style="display:none">Roeiers</span><select id="count" aria-label="Aantal roeiers"></select></label>
+<div class="bar" id="bar">
+  <select id="count" aria-label="Aantal roeiers"></select>
   <select id="goal" aria-label="Afstand"><option value="500">500 m</option><option value="1000">1.000 m</option><option value="2000" selected>2.000 m</option></select>
-  <button id="restart">Herstart</button>
+  <button id="restart" type="button">Herstart</button>
+  <button class="fs" id="fs" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Volledig scherm</button>
 </div>
+<div class="hint" id="hint">Volledig scherm wordt hier niet ondersteund. Tik op Deel en kies "Zet op beginscherm". Open de pagina dan vanaf je beginscherm, dan draait hij schermvullend.</div>
 <script>
 const NAMES=['Sanne de Vries','Bas Jansen','Lotte Bakker','Mehmet Yilmaz','Iris Visser','Daan Smit','Noor el Amrani','Joost Mulder'];
 const $=id=>document.getElementById(id);
@@ -107,7 +114,7 @@ function tick(){
     const ramp=Math.min(1,sim.t/4),wave=Math.sin(sim.t/7+r.phase)*0.18,fat=(r.d/g)*0.25,spr=r.d>g*0.85?0.3:0;
     const tgt=(r.base+wave-fat+spr)*ramp+(Math.random()-0.5)*0.08;
     r.v+=(tgt-r.v)*0.35;
-    r.spm+=((26+(r.v-4.2)*9+(Math.random()-0.5)*1.5)-r.spm)*0.3;
+    r.spm+=(Math.max(16,26+(r.v-4.2)*9+(Math.random()-0.5)*1.5)-r.spm)*0.3;
     r.d+=Math.max(0,r.v)*dt;
     if(r.d>=g){r.d=g;r.fin=sim.t;}
   }
@@ -125,7 +132,7 @@ function render(){
     e.boat.style.left=`calc(${(p*100).toFixed(2)}% - ${(p*40).toFixed(1)}px)`;
     e.split.textContent=done?'--':(v>0.5?fmtT(500/v,true):'--');
     e.kmh.textContent=done?'0,0':(v*3.6).toFixed(1).replace('.',',');
-    e.spm.textContent=done?'--':Math.round(r.spm);
+    e.spm.textContent=(done||v<1)?'--':Math.round(r.spm);
     e.dval.textContent=fmtM(r.d);
     e.sub.textContent=done?'Finish '+fmtT(r.fin,true):'nog '+fmtM(g-r.d)+' m';
   });
@@ -140,10 +147,15 @@ addEventListener('resize',fit);
 $('restart').addEventListener('click',reset);
 const root=document.documentElement;
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
-$('fs').addEventListener('click',()=>{const r=root.requestFullscreen||root.webkitRequestFullscreen;if(r)r.call(root);});
+$('fs').addEventListener('click',async()=>{
+  const req=root.requestFullscreen||root.webkitRequestFullscreen||$('stage').webkitEnterFullscreen;
+  try{ if(!req) throw 0; await req.call(root); }catch(_){ $('hint').classList.add('show'); setTimeout(()=>$('hint').classList.remove('show'),7000); }
+});
 const fsSync=()=>{document.body.classList.toggle('is-fs',!!fsEl());fit();};
 document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
-if(!(root.requestFullscreen||root.webkitRequestFullscreen))$('fs').style.display='none';
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.body.classList.add('is-fs');
+let idleT;const wake=()=>{$('bar').classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>$('bar').classList.add('idle'),4000);};
+['pointermove','pointerdown','touchstart','keydown'].forEach(ev=>addEventListener(ev,wake,{passive:true}));wake();
 reset();fit();setInterval(tick,200);
 </script>
 </body>
